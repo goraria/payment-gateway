@@ -12,6 +12,8 @@ vi.mock("stripe", () => ({
   },
 }));
 vi.mock("@/utils/environment", () => ({
+  authUrl: undefined,
+  isProduction: false,
   oauthClientBindings: undefined,
   stripeSecretKey: "test-stripe",
   stripePublishableKey: "test-public",

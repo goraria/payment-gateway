@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "main": ".vercel/output/functions/__server.func/index.mjs",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "prettier": "prettier . --write",
     "dev": "nitro dev --port 5055 --host 0.0.0.0",
@@ -21,13 +21,13 @@
     "test:artifact": "node tests/vercel-build.mjs"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "1.7.27",
-    "@gorth-com/principle": "0.0.0-alpha.12",
-    "@gorth-com/structure": "0.0.0-alpha.12",
+    "@better-auth/oauth-provider": "1.7.29",
+    "@gorth-com/principle": "0.0.0-beta.2",
+    "@gorth-com/structure": "0.0.0-beta.2",
     "@vercel/functions": "^3.12.0",
     "@vercel/otel": "^2.3.0",
     "@vercel/queue": "0.11.0",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.29",
     "dotenv": "^18.0.10",
     "drizzle-orm": "1.0.0-rc.4",
     "hono": "^4.13.23",
@@ -46,6 +46,6 @@
   },
   "engines": {
     "node": "24.x",
-    "bun": "1.4.4"
+    "bun": "1.4.5"
   }
 }

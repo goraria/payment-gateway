@@ -1,4 +1,4 @@
-import { getServiceOrigin } from "@/modules/structure/sso-directory";
+import { getServiceOrigin } from "@/lib/auth/sso-directory";
 import { z } from 'zod';
 import { isProduction } from '@/utils/environment';
 import { ServiceError } from '@/lib/errors';
@@ -11,7 +11,7 @@ export async function managedCommerceOrigin(){
   if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||(u.protocol!=='https:'&&(isProduction||u.protocol!=='http:'||!['localhost','127.0.0.1','[::1]'].includes(u.hostname)))) throw new ServiceError('invalid_commerce_configuration',503);
   return u.origin;
 }
-export const isCommerceOrder=(p:{application:string;referenceType:string})=>['marketplace','restaurant'].includes(p.application)&&p.referenceType==='order';
+export const isCommerceOrder=(p:{application:string;referenceType:string})=>['marketplace','restaurant','hospitality'].includes(p.application)&&p.referenceType==='order';
 export async function authoritativeRefund(paymentId:string,returnId:string,auth:AuthContext){
   if(!auth.accessToken)throw new ServiceError('delegated_token_required',401);
   const url=new URL('/commerce/payment/'+z.uuid().parse(paymentId)+'/return/'+z.uuid().parse(returnId)+'/refund-quote',await managedCommerceOrigin());

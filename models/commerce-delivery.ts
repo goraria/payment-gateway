@@ -1,10 +1,10 @@
 import { clientCredentialsTokenRequest } from 'better-auth/oauth2';
-import { pool } from '@/database';
+import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { database } from '@/database';
 import { commerceDeliveryTable,type Payment } from '@/database/schema';
 import { isCommerceOrder,managedCommerceOrigin } from '@/services/commerce-order';
 import { authUrl,oauthClientId,oauthClientSecret,isProduction } from '@/utils/environment';
 import { ServiceError } from '@/lib/errors';
-import type { database } from '@/database';
 type Tx=Parameters<Parameters<typeof database.transaction>[0]>[0];
 export async function rawEnqueueCommerce(tx:Tx,p:Payment,kind:'capture'|'failed'|'refund',amount=p.amount,refund:{returnId?:string;refundId?:string;refundMinor?:number}={}){
   if(!isCommerceOrder(p))return;
@@ -23,25 +23,40 @@ async function machineToken(){
 }
 export async function rawDispatchCommerce(onlyPaymentId?:string){
   const lease=crypto.randomUUID();
-  const {rows}=await pool.query(`WITH selected AS (SELECT id FROM commerce_delivery WHERE delivered_at IS NULL AND available_at<=now() AND (lease_until IS NULL OR lease_until<now()) AND ($1::uuid IS NULL OR payment_id=$1::uuid) ORDER BY available_at,id LIMIT 20 FOR UPDATE SKIP LOCKED) UPDATE commerce_delivery d SET lease_token=$2::uuid,lease_until=now()+interval '60 seconds',attempts=attempts+1 FROM selected s WHERE s.id=d.id RETURNING d.*`,[onlyPaymentId??null,lease]);
+  const delivery = commerceDeliveryTable;
+  const selected = database.$with("selected").as(
+    database.select({ id: delivery.id }).from(delivery).where(and(
+      isNull(delivery.deliveredAt), lte(delivery.availableAt, sql`now()`),
+      or(isNull(delivery.leaseUntil), lt(delivery.leaseUntil, sql`now()`)),
+      onlyPaymentId == null ? undefined : eq(delivery.paymentId, onlyPaymentId),
+    )).orderBy(delivery.availableAt, delivery.id).limit(20).for("update", { skipLocked: true }),
+  );
+  const rows = await database.with(selected).update(delivery).set({
+    leaseToken: lease, leaseUntil: sql`now()+interval '60 seconds'`, attempts: sql`${delivery.attempts}+1`,
+  }).from(selected).where(eq(delivery.id, selected.id)).returning();
   let delivered=0,failed=0;
   for(const row of rows){try{
     const token=await machineToken();
     const path=row.kind==='capture'?'payment':row.kind==='failed'?'payment-failed':'payment-refund';
-    const response=await fetch(new URL('/commerce/order/'+row.order_id+'/'+path,await managedCommerceOrigin()),{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({externalId:row.payment_id,eventId:row.id,amountMinor:Number(row.amount_minor),currency:row.currency}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+    const response=await fetch(new URL('/commerce/order/'+row.orderId+'/'+path,await managedCommerceOrigin()),{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({externalId:row.paymentId,eventId:row.id,amountMinor:Number(row.amountMinor),currency:row.currency}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
     if(!response.ok)throw new ServiceError('commerce_delivery_rejected',503);
     const result=await response.json() as {data?:{refundRequired?:boolean}};
-    if(row.kind==='refund'&&row.return_id){
-      const returned=await fetch(new URL('/commerce/return/'+row.return_id+'/refund',await managedCommerceOrigin()),{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({externalId:row.refund_id,amountMinor:Number(row.refund_minor),currency:row.currency}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+    if(row.kind==='refund'&&row.returnId){
+      const returned=await fetch(new URL('/commerce/return/'+row.returnId+'/refund',await managedCommerceOrigin()),{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({externalId:row.refundId,amountMinor:Number(row.refundMinor),currency:row.currency}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
       if(!returned.ok)throw new ServiceError('return_refund_delivery_failed',503);
     }
     if(result.data?.refundRequired){
       const {rawRefundExpiredCommercePayment: refundExpiredCommercePayment}=await import('@/models/payments');
-      await refundExpiredCommercePayment(row.payment_id);
+      await refundExpiredCommercePayment(row.paymentId);
     }
-    await pool.query('UPDATE commerce_delivery SET delivered_at=now(),lease_until=NULL WHERE id=$1 AND lease_token=$2::uuid',[row.id,lease]);delivered++;
+    await database.update(delivery).set({ deliveredAt: sql`now()`, leaseUntil: null })
+      .where(and(eq(delivery.id, row.id), eq(delivery.leaseToken, lease)));
+    delivered++;
   }catch{
-    await pool.query("UPDATE commerce_delivery SET lease_until=NULL,available_at=now()+least(3600,power(2,least(attempts,12))) * interval '1 second' WHERE id=$1 AND lease_token=$2::uuid",[row.id,lease]);failed++;
+    await database.update(delivery).set({ leaseUntil: null,
+      availableAt: sql`now()+least(3600,power(2,least(${delivery.attempts},12))) * interval '1 second'`,
+    }).where(and(eq(delivery.id, row.id), eq(delivery.leaseToken, lease)));
+    failed++;
   }}
   return {delivered,failed};
 }

@@ -1,4 +1,4 @@
-import { getServiceOrigin } from "@/modules/structure/sso-directory";
+import { getPlatformServiceOrigin } from "@/lib/auth/platform-application";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import Stripe from "stripe";
 
@@ -152,9 +152,10 @@ async function createMomoPayment(
   const requestId = randomUUID();
   const orderId = input.paymentId;
   const orderInfo = input.description ?? `Payment ${input.referenceId}`;
+  const origin = await getPlatformServiceOrigin();
   const redirectUrl =
-    input.returnUrl ?? new URL("/payment/return/momo", await getServiceOrigin("payment")).href;
-  const ipnUrl = new URL("/payment/webhook/momo", await getServiceOrigin("payment")).href;
+    input.returnUrl ?? new URL("/payment/return/momo", origin).href;
+  const ipnUrl = new URL("/payment/webhook/momo", origin).href;
   const extraData = Buffer.from(
     JSON.stringify({
       paymentId: input.paymentId,
@@ -235,12 +236,13 @@ async function createZaloPayPayment(
   const appTransId = `${zaloDatePrefix()}_${input.paymentId.replaceAll("-", "").slice(0, 24)}`;
   const appTime = Date.now();
   const appUser = input.application;
+  const origin = await getPlatformServiceOrigin();
   const item = JSON.stringify([
     { id: input.referenceId, amount: input.amount, quantity: 1 },
   ]);
   const embedData = JSON.stringify({
     redirecturl:
-      input.returnUrl ?? new URL("/payment/return/zalopay", await getServiceOrigin("payment")).href,
+      input.returnUrl ?? new URL("/payment/return/zalopay", origin).href,
     paymentId: input.paymentId,
   });
   const macInput = `${appId}|${appTransId}|${appUser}|${input.amount}|${appTime}|${embedData}|${item}`;
@@ -254,7 +256,7 @@ async function createZaloPayPayment(
     item,
     description: input.description ?? `Payment ${input.referenceId}`,
     bank_code: "zalopayapp",
-    callback_url: new URL("/payment/webhook/zalopay", await getServiceOrigin("payment")).href,
+    callback_url: new URL("/payment/webhook/zalopay", origin).href,
     mac: hmac("sha256", key1, macInput),
   });
   const payload = await fetchJson(
@@ -334,7 +336,7 @@ async function createVnPayPayment(
     vnp_OrderType: "other",
     vnp_Locale: vnPayLocale,
     vnp_ReturnUrl:
-      input.returnUrl ?? new URL("/payment/return/vnpay", await getServiceOrigin("payment")).href,
+      input.returnUrl ?? new URL("/payment/return/vnpay", await getPlatformServiceOrigin()).href,
     vnp_IpAddr: input.clientIp,
     vnp_CreateDate: vnPayDate(createdAt),
     vnp_ExpireDate: vnPayDate(new Date(createdAt.getTime() + 15 * 60_000)),

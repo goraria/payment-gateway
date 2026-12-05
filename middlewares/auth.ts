@@ -1,5 +1,6 @@
-import type { Binding, AuthContext, ServiceAccess } from "@/utils/interface";
-import { createHonoRequestGuard } from "@/modules/principle/request-guard";
+import type { Binding, ServiceAccess } from "@/modules/utils/interface";
+import type { AuthContext } from "@/utils/interface";
+import { createHonoRequestGuard } from "@gorth-com/principle/modules/http/request-guard";
 import type { MiddlewareHandler } from "hono";
 
 import {
@@ -9,7 +10,7 @@ import {
 import { rawGetServiceUser } from "@/models/users";
 
 export function requireAuth(access: ServiceAccess): MiddlewareHandler<Binding> {
-  return createHonoRequestGuard<AuthContext>({
+  return createHonoRequestGuard<AuthContext, Binding>({
     async verify(request) {
       const verified = await verifyServiceRequest(request, access);
       const user = await rawGetServiceUser(

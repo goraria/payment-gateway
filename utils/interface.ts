@@ -1,24 +1,11 @@
-export type ServiceAccess = "read" | "write";
-import type { Context } from "hono";
 import type { User } from "@/database/schema";
-import type { Application } from "@/utils/constant";
 
 export interface AuthContext {
-  /** Delegated credential stays in server memory and is never serialized. */
-  accessToken?: string;
-  application: Application;
+  application: string;
   clientId: string;
   scopes: string[];
   sessionId: string | null;
   user: User;
+  /** Server-side delegated credential, when present. */
+  accessToken?: string | null;
 }
-
-export interface Session {
-  auth: AuthContext;
-}
-
-export interface Binding {
-  Variables: Partial<Session>
-}
-
-export type Event = Context<Binding>;

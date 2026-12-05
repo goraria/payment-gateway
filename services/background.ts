@@ -1,4 +1,4 @@
-import { createBackgroundQueue } from "@/modules/principle/queue";
+import { createBackgroundQueue } from "@/lib/background/queue";
 
 export const {
   enqueueBackgroundJob,

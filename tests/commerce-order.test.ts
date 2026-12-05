@@ -1,4 +1,4 @@
-vi.mock("@/modules/structure/sso-directory", () => ({
+vi.mock("@/lib/auth/sso-directory", () => ({
   getServiceOrigin: async (key: string) => {
     const origins: Record<string, string> = {"commerce":"https://commerce.test"};
     if (!origins[key]) throw new Error("Unregistered fixture service");
@@ -32,3 +32,12 @@ it('requires the original delegated user credential',async()=>{await expect(auth
 it.each([403,404])('preserves an unauthorized order result %s',async status=>{remote.mockResolvedValue(Response.json({error:'denied'},{status}));await expect(authoritativePaymentInput(input,auth)).rejects.toMatchObject({status});});
 it('fails closed on Commerce outage',async()=>{remote.mockRejectedValue(Error('outage'));await expect(authoritativePaymentInput(input,auth)).rejects.toMatchObject({status:503});});
 it('keeps other applications on their existing amount contract',async()=>{expect(await authoritativePaymentInput({...input,application:'task',referenceType:'invoice',amount:100,currency:'USD'},auth)).toMatchObject({amount:100,currency:'USD'});expect(remote).not.toHaveBeenCalled();});
+it('uses Commerce quotes for Hospitality orders and normal amounts for hotel stays', async () => {
+ const hotel = {...auth, application:'hospitality'} as AuthContext;
+ const order = {...input, application:'hospitality'};
+ await expect(authoritativePaymentInput(order, hotel)).resolves.toMatchObject({amount:50000, currency:'VND'});
+ expect(remote).toHaveBeenCalledOnce();
+ await expect(authoritativePaymentInput({...order, referenceType:'reservation', amount:100, currency:'VND'}, hotel))
+   .resolves.toMatchObject({amount:100, currency:'VND'});
+ expect(remote).toHaveBeenCalledOnce();
+});

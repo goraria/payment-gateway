@@ -4,12 +4,12 @@ import { database } from "@/database";
 import { usersTable } from "@/database/schema";
 import type { User } from "@/database/schema";
 import { authUrl } from "@/utils/environment";
-import { formatServiceProfile } from "@/utils/formatter";
+import { formatServiceProfile } from "@gorth-com/structure/utils/formatter";
 import {
   createProfileProvisioner, fetchServiceProfile, isServiceProfileFresh,
-} from "@/modules/structure/user-profile";
+} from "@gorth-com/structure/modules/auth/server/service-profile";
 
-const provisionProfile = createProfileProvisioner<User>();
+const provisionProfile = createProfileProvisioner<User>(HTTPError);
 
 export async function rawGetServiceUser(subject: string, accessToken: string): Promise<User> {
   const [existing] = await database
@@ -19,7 +19,7 @@ export async function rawGetServiceUser(subject: string, accessToken: string): P
     .limit(1);
   if (existing && isServiceProfileFresh(existing.lastSeenAt)) return existing;
   return provisionProfile(subject, async () => {
-    const parsed = await fetchServiceProfile(authUrl, subject, accessToken);
+    const parsed = await fetchServiceProfile(HTTPError, authUrl, subject, accessToken);
     const profile = formatServiceProfile(parsed);
     const [user] = await database
       .insert(usersTable)

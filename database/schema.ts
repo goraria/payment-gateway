@@ -226,7 +226,7 @@ export const paymentsTable = pgTable(
     ),
     index("payments_status_created_at_idx").on(table.status, table.createdAt),
     uniqueIndex("commerce_payment_order_unique").on(table.referenceId).where(
-      sql`${table.application} IN ('marketplace','restaurant') AND ${table.referenceType} = 'order'`,
+      sql`${table.application} IN ('marketplace','restaurant','hospitality') AND ${table.referenceType} = 'order'`,
     ),
     check("payments_amount_check", sql`${table.amount} >= 0`),
     check("payments_amount_captured_check", sql`${table.amountCaptured} >= 0`),
@@ -470,3 +470,4 @@ export type PaymentHistory = typeof paymentHistoryTable.$inferSelect;
 export type PaymentReconciliation =
   typeof paymentReconciliationsTable.$inferSelect;
 export type WebhookAttempt = typeof webhookAttemptsTable.$inferSelect;
+export { platformApplication } from "@/database/platform-application";
