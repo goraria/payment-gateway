@@ -1,4 +1,4 @@
-import { isResourceServerOrigin } from "@gorth-com/principle/modules/http/resource-origin";
+import { isResourceServerOrigin } from "@gorth-com/principle/utils/formatter";
 import { authFailure, createBearerVerifier } from "@gorth-com/structure/modules/auth/server/bearer";
 import { resourceJwtOptions } from "@gorth-com/structure/modules/auth/server/resource-jwt";
 import {

@@ -10,6 +10,7 @@
   "GET /payment/webhook/vnpay",
   "HEAD /health",
   "PATCH /internal/platform-application",
+  "POST /internal/platform-application",
   "HEAD /payment",
   "HEAD /payment/:id",
   "HEAD /payment/provider",

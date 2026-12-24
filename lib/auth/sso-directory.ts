@@ -1,5 +1,5 @@
 import { HTTPError } from "nitro/h3";
-import { parseDirectoryOrigin } from "@gorth-com/principle/modules/http/directory-origin";
+import { parseDirectoryOrigin } from "@gorth-com/principle/utils/formatter";
 import { createSsoDirectoryClient } from "@gorth-com/structure/modules/auth/server/sso-directory";
 import { authUrl, isProduction } from "@/utils/environment";
 

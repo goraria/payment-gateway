@@ -1,4 +1,4 @@
-import { parseDirectoryOrigin } from "@gorth-com/principle/modules/http/directory-origin";
+import { parseDirectoryOrigin } from "@gorth-com/principle/utils/formatter";
 import { HTTPError } from "nitro/h3";
 
 import { rawFindEnabledPlatformApplicationByClientId } from "@/models/platform-application";

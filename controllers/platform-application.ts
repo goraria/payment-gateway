@@ -1,10 +1,11 @@
 import type { Context } from "hono";
 import {
   rawListPlatformApplicationsManagement,
+  rawSyncPlatformApplicationsManagement,
   rawReorderPlatformApplicationsManagement,
   rawUpdatePlatformApplicationManagement,
 } from "@/models/platform-application";
-import { platformApplicationUpdateSchema } from "@/schemas/platform-application";
+import { platformApplicationSyncSchema, platformApplicationUpdateSchema } from "@/schemas/platform-application";
 
 export async function actListPlatformApplications(context: Context) {
   context.header("Cache-Control", "no-store");
@@ -34,4 +35,13 @@ export async function actUpdatePlatformApplication(context: Context) {
     case "updated":
       return context.json({ items: change.items });
   }
+}
+
+export async function actSyncPlatformApplications(context: Context) {
+  context.header("Cache-Control", "no-store");
+  if (context.req.header("content-type")?.split(";")[0]?.trim() !== "application/json")
+    return context.json({ error: "invalid_content_type" }, 415);
+  const input = platformApplicationSyncSchema.safeParse(await context.req.json().catch(() => null));
+  if (!input.success) return context.json({ error: "invalid_platform_application" }, 400);
+  return context.json({ items: await rawSyncPlatformApplicationsManagement(input.data) });
 }

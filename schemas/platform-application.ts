@@ -28,3 +28,17 @@ export const platformApplicationUpdateSchema = z.union([
 
 export type PlatformApplicationOrder = z.output<typeof platformApplicationOrderSchema>;
 export type PlatformApplicationAccess = z.output<typeof platformApplicationAccessSchema>;
+
+const registration = z.strictObject({
+  clientId: z.string().trim().min(1).max(255),
+  application: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/).nullable(),
+  machineEnabled: z.boolean(),
+});
+
+export const platformApplicationSyncSchema = z.strictObject({
+  bindings: z.array(registration).max(500).refine((rows) =>
+    new Set(rows.map((row) => row.clientId)).size === rows.length
+  ),
+});
+
+export type PlatformApplicationSync = z.output<typeof platformApplicationSyncSchema>;

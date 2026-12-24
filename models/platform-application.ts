@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 
 import { platformApplication } from "@/database/platform-application";
-import type { PlatformApplicationAccess, PlatformApplicationOrder } from "@/schemas/platform-application";
+import type { PlatformApplicationAccess, PlatformApplicationOrder, PlatformApplicationSync } from "@/schemas/platform-application";
 import { isProduction } from "@/utils/environment";
 
 export async function rawFindEnabledPlatformApplicationByClientId(
@@ -129,5 +129,47 @@ export async function rawUpdatePlatformApplicationManagement(input: PlatformAppl
       updatedAt: new Date(),
     }).where(where);
     return { result: "updated" as const, items: await listApplications(transaction, environment) };
+  });
+}
+
+// A sync can only narrow access. New or reclassified clients need a local approval.
+export async function rawSyncPlatformApplicationsManagement({ bindings }: PlatformApplicationSync) {
+  const { database } = await import("@/database");
+  const environment = isProduction ? "production" : "local";
+  return database.transaction(async (transaction) => {
+    await lockPlatformApplications(transaction, environment);
+    const current = await transaction
+      .select({ ...managementFields, deletedAt: platformApplication.deletedAt })
+      .from(platformApplication)
+      .where(eq(platformApplication.environment, environment))
+      .for("update");
+    const active = current.filter((row) => !row.deletedAt);
+    const byClient = new Map(active.map((row) => [row.clientId, row]));
+    const deleted = new Set(current.filter((row) => row.deletedAt).map((row) => row.clientId));
+    const additions: (typeof platformApplication.$inferInsert)[] = [];
+    let sortOrder = Math.max(-1, ...active.map((row) => row.sortOrder)) + 1;
+    for (const { clientId, application, machineEnabled } of bindings) {
+      const row = byClient.get(clientId);
+      const eligible = application !== null || machineEnabled;
+      if (!row) {
+        if (eligible && !deleted.has(clientId)) {
+          additions.push({ environment, clientId, application, sortOrder: sortOrder++,
+            enabled: false, machineEnabled: false });
+        }
+        continue;
+      }
+      const namespace = eligible ? application : row.application;
+      const unchanged = eligible && namespace === row.application;
+      const machine = unchanged && row.machineEnabled && machineEnabled;
+      const enabled = unchanged && row.enabled && (namespace !== null || machine);
+      if (row.enabled === enabled && row.machineEnabled === machine && row.application === namespace)
+        continue;
+      await transaction.update(platformApplication).set({
+        application: namespace, enabled, machineEnabled: machine, updatedAt: new Date(),
+      }).where(eq(platformApplication.id, row.id));
+    }
+    if (active.length + additions.length > 500) throw new Error("platform_application_limit");
+    if (additions.length) await transaction.insert(platformApplication).values(additions);
+    return listApplications(transaction, environment);
   });
 }

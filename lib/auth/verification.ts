@@ -1,5 +1,5 @@
 import { HTTPError } from "nitro/h3";
-import { isResourceServerOrigin } from "@gorth-com/principle/modules/http/resource-origin";
+import { isResourceServerOrigin } from "@gorth-com/principle/utils/formatter";
 import { resourceServerSdk } from "@/lib/auth/resource-server";
 import { createPlatformServiceVerification } from "@/modules/structure/platform-service-verification";
 import { authUrl, nodeEnv } from "@/utils/environment";
